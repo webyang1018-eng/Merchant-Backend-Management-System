@@ -28,3 +28,13 @@ pnpm-debug.log*
 # Test & coverage
 coverage
 .playwright-cli
+
+# SQLite database files (merchant API)
+data/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+
+# Local environment overrides
+.env
+.env.local

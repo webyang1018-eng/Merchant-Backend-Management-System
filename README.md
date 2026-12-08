@@ -23,8 +23,37 @@ npm run dev
 
 ## Scripts
 
-- `npm run dev` — Start development server on port `5173`
-- `npm run build` — Type-check and build production bundle
-- `npm run preview` — Preview production build
-- `npm test` — Run Vitest unit tests
-- `npm run typecheck` — Run TypeScript compiler checks
+Frontend:
+
+- `npm run dev` — Start the Vite dev server on port `5173`
+- `npm run build` — Type-check and build the production bundle
+- `npm run preview` — Preview the production build on port `4173`
+- `npm test` — Run the whole Vitest suite (UI, reducer, API)
+- `npm run typecheck` — TypeScript checks for the React app
+
+Backend (see [`server/README.md`](server/README.md)):
+
+- `npm run dev:api` — Start the REST API on port `4000` in watch mode
+- `npm run start:api` — Start the API once (production style)
+- `npm run test:api` — Run the 18 API integration tests
+- `npm run typecheck:api` — TypeScript checks for the server
+
+## Backend API
+
+`server/` contains a ready-to-run REST backend built with **Express 5**,
+**SQLite** (Node's built-in `node:sqlite`, no native build step) and **Zod**.
+It seeds itself with the same demo store the console ships with, so the frontend
+keeps working from `localStorage` while you migrate.
+
+- Endpoints: catalogue, orders & fulfillment state machine, CRM, coupons with
+  server-side pricing, finance/payouts, ledger CSV, store settings, staff, zones
+  and alerts — 45+ routes under `/api/v1`
+- Live docs: `http://localhost:4000/docs` (self-hosted Swagger UI) and
+  `http://localhost:4000/openapi.json`
+- Money is stored as integer cents, order totals are always priced server-side,
+  and every error shares one `{ error: { code, message, details } }` envelope
+
+```bash
+npm run dev:api   # http://localhost:4000/docs
+npm run dev       # http://localhost:5173
+```
