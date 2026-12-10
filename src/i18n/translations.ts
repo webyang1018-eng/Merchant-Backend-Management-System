@@ -1475,87 +1475,83 @@ const ZH_CONTENT_MAP: Record<string, string> = {
   Melbourne: '墨尔本',
   Germany: '德国',
   Berlin: '柏林',
+
+  // Exact system-generated timeline & ledger strings
+  'Order created — awaiting PayNow confirmation': '订单已创建 — 等待 PayNow 付款确认',
+  'Payment link expires in 24 hours': '付款链接将在 24 小时后失效',
+  'Authorized via Apple Pay · Qualified for Free Shipping': 'Apple Pay 授权成功 · 已享满额免邮',
+  'Internal note added': '添加了内部备注',
+  'Order marked as delivered': '订单已标记为签收',
+  'Delivered — signed at reception desk': '包裹已送达 — 前台签收',
+  'Delivered to recipient': '包裹已由本人签收',
+  'Completed in-store at Flagship POS': '旗舰店线下 POS 当面成交',
+  'Paid via PayNow': '通过 PayNow 完成支付',
+  'Wholesale invoice settled via Bank Transfer': '企业批发账单已通过对公转账结清',
+  'Customer submitted refund request': '客户提交了售后退款申请',
+  'Reason: Stoneware carafe arrived with a hairline rim chip during transit.':
+    '原因：粗陶分享壶在运输途中壶口出现细微磕碰。',
+  'Stoneware carafe arrived with a hairline rim chip during transit.':
+    '粗陶分享壶在运输途中壶口出现细微磕碰。',
+  'Order cancelled at customer request': '应客户要求已取消订单',
+  'Authorization voided and 1 unit restocked': '预授权已撤销，1 件商品已退回库存',
+  'Full refund issued': '已完成全额退款',
+  'Order cancelled': '订单已取消',
+  'Include 5 cotton dust pouches and embossed gift cards.':
+    '请随箱附赠 5 个纯棉防尘袋及烫金礼赠贺卡。',
 };
+
+// Dynamic templates are compiled once at module load. Previously every call
+// rebuilt this entire array (and its regular expressions) before matching.
+type ContentPattern = readonly [RegExp, (...args: string[]) => string];
+const ZH_CONTENT_PATTERNS: readonly ContentPattern[] = [
+  [/^Order placed via (.+)$/, (_, ch) => `通过${translateChannelRaw(ch)}提交订单`],
+  [/^Manual order created \((.+)\)$/, (_, ch) => `已创建手工订单（${translateChannelRaw(ch)}）`],
+  [/^Payment captured \((.+)\)$/, (_, amt) => `已确认收款 (${amt})`],
+  [/^Payment confirmed \((.+)\)$/, (_, amt) => `已核实收款 (${amt})`],
+  [/^Order placed & payment captured \((.+)\)$/, (_, amt) => `客户下单并完成付款 (${amt})`],
+  [/^Order placed & paid \((.+)\)$/, (_, amt) => `客户下单并付款 (${amt})`],
+  [/^Charged to (.+)$/, (_, pm) => `支付方式：${pm}`],
+  [/^Processed via (.+)$/, (_, pm) => `收款渠道：${pm}`],
+  [/^Verified via (.+)$/, (_, pm) => `核销方式：${pm}`],
+  [/^Promo code (\S+) applied \((.+)\)$/, (_, code, amt) => `已使用优惠码 ${code} (${amt})`],
+  [/^Promo code (\S+) applied$/, (_, code) => `已使用优惠码 ${code}`],
+  [/^Shipment dispatched via (.+)$/, (_, c) => `已通过 ${c} 发出包裹`],
+  [/^Batch dispatched via (.+)$/, (_, c) => `已通过 ${c} 批量发货`],
+  [/^Shipped via (.+)$/, (_, c) => `已由 ${c} 揽收发货`],
+  [/^Dispatched via (.+)$/, (_, c) => `已交由 ${c} 派送`],
+  [/^Tracking #(.+)$/, (_, trk) => `物流单号 #${trk}`],
+  [
+    /^Carrier confirmed delivery \(#(.+)\)$/,
+    (_, trk) => `物流承运商已确认妥投 (#${trk})`,
+  ],
+  [
+    /^(.+) · Inventory (restocked|not restocked)$/,
+    (_, r, st) =>
+      `${r === 'Processed by merchant' ? '商家后台处理' : r} · ${
+        st === 'restocked' ? '库存已退回' : '库存未退回'
+      }`,
+  ],
+  // Ledger descriptions
+  [/^(.+) capture — (.+)$/, (_, pm, name) => `${pm} 订单收款 — ${name}`],
+  [/^Wholesale bank transfer — (.+)$/, (_, name) => `企业批发对公转账 — ${name}`],
+  [/^Scheduled settlement to (.+)$/, (_, bank) => `定期自动结算至 ${bank}`],
+  [/^Standard ACH withdrawal to (.+)$/, (_, bank) => `标准银行提现至 ${bank}`],
+  [/^Instant Transfer withdrawal to (.+)$/, (_, bank) => `实时极速提现至 ${bank}`],
+  [/^Order cancellation reversal — (.+)$/, (_, name) => `订单取消原路退回 — ${name}`],
+  [/^Refund issued — (.+)$/, (_, name) => `售后退款支出 — ${name}`],
+  [/^Order cancelled — (.+)$/, (_, name) => `订单取消冲正 — ${name}`],
+];
 
 export function translateContent(text: string, locale: Locale): string {
   if (locale === 'en' || !text) return text;
-  if (ZH_CONTENT_MAP[text]) return ZH_CONTENT_MAP[text];
 
-  // Pattern-based localization for system-generated order timeline & ledger entries
-  const patterns: [RegExp, (...args: string[]) => string][] = [
-    [/^Order placed via (.+)$/, (_, ch) => `通过${translateChannelRaw(ch)}提交订单`],
-    [/^Manual order created \((.+)\)$/, (_, ch) => `已创建手工订单（${translateChannelRaw(ch)}）`],
-    [/^Payment captured \((.+)\)$/, (_, amt) => `已确认收款 (${amt})`],
-    [/^Payment confirmed \((.+)\)$/, (_, amt) => `已核实收款 (${amt})`],
-    [/^Order placed & payment captured \((.+)\)$/, (_, amt) => `客户下单并完成付款 (${amt})`],
-    [/^Order placed & paid \((.+)\)$/, (_, amt) => `客户下单并付款 (${amt})`],
-    [
-      /^Order created — awaiting PayNow confirmation$/,
-      () => '订单已创建 — 等待 PayNow 付款确认',
-    ],
-    [/^Payment link expires in 24 hours$/, () => '付款链接将在 24 小时后失效'],
-    [
-      /^Authorized via Apple Pay · Qualified for Free Shipping$/,
-      () => 'Apple Pay 授权成功 · 已享满额免邮',
-    ],
-    [/^Charged to (.+)$/, (_, pm) => `支付方式：${pm}`],
-    [/^Processed via (.+)$/, (_, pm) => `收款渠道：${pm}`],
-    [/^Verified via (.+)$/, (_, pm) => `核销方式：${pm}`],
-    [/^Promo code (\S+) applied \((.+)\)$/, (_, code, amt) => `已使用优惠码 ${code} (${amt})`],
-    [/^Promo code (\S+) applied$/, (_, code) => `已使用优惠码 ${code}`],
-    [/^Internal note added$/, () => '添加了内部备注'],
-    [/^Shipment dispatched via (.+)$/, (_, c) => `已通过 ${c} 发出包裹`],
-    [/^Batch dispatched via (.+)$/, (_, c) => `已通过 ${c} 批量发货`],
-    [/^Shipped via (.+)$/, (_, c) => `已由 ${c} 揽收发货`],
-    [/^Dispatched via (.+)$/, (_, c) => `已交由 ${c} 派送`],
-    [/^Tracking #(.+)$/, (_, trk) => `物流单号 #${trk}`],
-    [/^Order marked as delivered$/, () => '订单已标记为签收'],
-    [/^Delivered — signed at reception desk$/, () => '包裹已送达 — 前台签收'],
-    [/^Delivered to recipient$/, () => '包裹已由本人签收'],
-    [/^Completed in-store at Flagship POS$/, () => '旗舰店线下 POS 当面成交'],
-    [/^Paid via PayNow$/, () => '通过 PayNow 完成支付'],
-    [/^Wholesale invoice settled via Bank Transfer$/, () => '企业批发账单已通过对公转账结清'],
-    [
-      /^Carrier confirmed delivery \(#(.+)\)$/,
-      (_, trk) => `物流承运商已确认妥投 (#${trk})`,
-    ],
-    [/^Customer submitted refund request$/, () => '客户提交了售后退款申请'],
-    [
-      /^Reason: Stoneware carafe arrived with a hairline rim chip during transit\.$/,
-      () => '原因：粗陶分享壶在运输途中壶口出现细微磕碰。',
-    ],
-    [
-      /^Stoneware carafe arrived with a hairline rim chip during transit\.$/,
-      () => '粗陶分享壶在运输途中壶口出现细微磕碰。',
-    ],
-    [/^Order cancelled at customer request$/, () => '应客户要求已取消订单'],
-    [/^Authorization voided and 1 unit restocked$/, () => '预授权已撤销，1 件商品已退回库存'],
-    [/^Full refund issued$/, () => '已完成全额退款'],
-    [/^Order cancelled$/, () => '订单已取消'],
-    [
-      /^(.+) · Inventory (restocked|not restocked)$/,
-      (_, r, st) =>
-        `${r === 'Processed by merchant' ? '商家后台处理' : r} · ${
-          st === 'restocked' ? '库存已退回' : '库存未退回'
-        }`,
-    ],
-    [
-      /^Include 5 cotton dust pouches and embossed gift cards\.$/,
-      () => '请随箱附赠 5 个纯棉防尘袋及烫金礼赠贺卡。',
-    ],
-    // Ledger descriptions
-    [/^(.+) capture — (.+)$/, (_, pm, name) => `${pm} 订单收款 — ${name}`],
-    [/^Wholesale bank transfer — (.+)$/, (_, name) => `企业批发对公转账 — ${name}`],
-    [/^Scheduled settlement to (.+)$/, (_, bank) => `定期自动结算至 ${bank}`],
-    [/^Standard ACH withdrawal to (.+)$/, (_, bank) => `标准银行提现至 ${bank}`],
-    [/^Instant Transfer withdrawal to (.+)$/, (_, bank) => `实时极速提现至 ${bank}`],
-    [/^Order cancellation reversal — (.+)$/, (_, name) => `订单取消原路退回 — ${name}`],
-    [/^Refund issued — (.+)$/, (_, name) => `售后退款支出 — ${name}`],
-    [/^Order cancelled — (.+)$/, (_, name) => `订单取消冲正 — ${name}`],
-  ];
+  // Exact matches are the common path and avoid scanning every dynamic template.
+  const exact = ZH_CONTENT_MAP[text];
+  if (exact !== undefined) return exact;
 
-  for (const [regex, formatter] of patterns) {
-    const match = text.match(regex);
+  // Pattern-based localization for system-generated order timeline & ledger entries.
+  for (const [regex, formatter] of ZH_CONTENT_PATTERNS) {
+    const match = regex.exec(text);
     if (match) {
       return formatter(...match);
     }
