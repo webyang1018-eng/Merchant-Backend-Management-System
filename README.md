@@ -105,6 +105,6 @@ npm run tauri dev
 - `npm run dev` — Start Vite development server (`0.0.0.0:5173`, `strictPort: true`)
 - `npm run build` — Run TypeScript project build (`tsc -b`) and build `dist/index.html` + `dist/pet.html`
 - `npm run preview` — Preview production build (`0.0.0.0:4173`)
-- `npm test` — Run the Vitest test suite (`16` tests across `App.test.tsx`, `merchantReducer.test.ts`, and `petSync.test.tsx`)
+- `npm test` — Run the Vitest test suite (`21` tests across `App.test.tsx`, `merchantReducer.test.ts`, `petSync.test.tsx`, and `format.test.ts`)
 - `npm run typecheck` — Run `tsc` type checks for both `tsconfig.app.json` and `tsconfig.node.json`
 - `npm run tauri` — Invoke the Tauri CLI (`tauri`)

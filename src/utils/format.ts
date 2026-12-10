@@ -9,6 +9,47 @@ const CURRENCY_CONFIG: Record<CurrencyCode, { symbol: string }> = {
   GBP: { symbol: '£' },
 };
 
+// Intl.* construction resolves locale data every time, which is expensive and
+// happens per table cell / chart tick / KPI. These formatters are immutable and
+// safe to share: identical locale + options always produce identical output.
+const CURRENCY_FORMATTER = new Intl.NumberFormat('en-US', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+const NUMBER_FORMATTER = new Intl.NumberFormat('en-US');
+
+const DATE_FORMATTERS = {
+  dateEn: new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  }),
+  timeEn: new Intl.DateTimeFormat('en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  }),
+  dateZh: new Intl.DateTimeFormat('zh-CN', {
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+  }),
+  timeZh: new Intl.DateTimeFormat('zh-CN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }),
+  shortDateEn: new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+  }),
+  shortDateZh: new Intl.DateTimeFormat('zh-CN', {
+    month: 'numeric',
+    day: 'numeric',
+  }),
+} as const;
+
 export function formatCurrency(
   amount: number,
   currency: CurrencyCode = 'USD',
@@ -39,10 +80,7 @@ export function formatCurrency(
     }
   }
 
-  const formatted = new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(abs);
+  const formatted = CURRENCY_FORMATTER.format(abs);
 
   return `${sign}${symbol}${formatted}`;
 }
@@ -52,7 +90,7 @@ export function getCurrencySymbol(currency: CurrencyCode = 'USD'): string {
 }
 
 export function formatNumber(value: number): string {
-  return new Intl.NumberFormat('en-US').format(value);
+  return NUMBER_FORMATTER.format(value);
 }
 
 export function formatDate(iso: string, includeTime = false, locale: Locale = 'en'): string {
@@ -60,47 +98,24 @@ export function formatDate(iso: string, includeTime = false, locale: Locale = 'e
   if (Number.isNaN(d.getTime())) return iso;
 
   if (locale === 'zh') {
-    const datePart = d.toLocaleDateString('zh-CN', {
-      year: 'numeric',
-      month: 'numeric',
-      day: 'numeric',
-    });
+    const datePart = DATE_FORMATTERS.dateZh.format(d);
     if (!includeTime) return datePart;
-    const timePart = d.toLocaleTimeString('zh-CN', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    });
+    const timePart = DATE_FORMATTERS.timeZh.format(d);
     return `${datePart} ${timePart}`;
   }
 
-  const datePart = d.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
+  const datePart = DATE_FORMATTERS.dateEn.format(d);
   if (!includeTime) return datePart;
-  const timePart = d.toLocaleTimeString('en-US', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: true,
-  });
+  const timePart = DATE_FORMATTERS.timeEn.format(d);
   return `${datePart}, ${timePart}`;
 }
 
 export function formatShortDate(iso: string, locale: Locale = 'en'): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  if (locale === 'zh') {
-    return d.toLocaleDateString('zh-CN', {
-      month: 'numeric',
-      day: 'numeric',
-    });
-  }
-  return d.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-  });
+  return locale === 'zh'
+    ? DATE_FORMATTERS.shortDateZh.format(d)
+    : DATE_FORMATTERS.shortDateEn.format(d);
 }
 
 export function calculateMargin(price: number, cost: number): { profit: number; marginPct: number } {
